@@ -8,6 +8,26 @@ Skills to make claude act like an agile SW development team
 
 Typical flow: refine an issue with `sw-team-product-manager`, then hand the resulting issue(s) to `sw-team-manager` for implementation.
 
+## Mistral Vibe skills
+
+The same two skills ported for the [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) (issue #14):
+
+- **mistral-sw-product-manager** — same refinement/breakdown flow as `sw-team-product-manager`, but with all GitHub I/O via the `gh` CLI, clarifying questions via Vibe's `ask_user_question`, and a two-tier `Model: devstral|large` recommendation (devstral default).
+- **mistral-sw-team-manager** — same orchestration flow as `sw-team-manager`, but dispatching Vibe sub-agents (`agents_spawn`, one per issue, parallel = multiple spawns in one message), verifying via `gh`, running the mandatory design review on `mistral-large-4`, and escalating devstral → large on failure.
+
+Both ported skills keep the existing label names (`Claude`, `Claude-Edited`, `Claude-<Tier>-Solved`, `Claude-Model-Escalation`) and use `gh issue edit --add-label` for additive labeling.
+
+**Prerequisite:** the [`gh` CLI](https://cli.github.com/) installed and authenticated (all GitHub reads/writes in these skills go through `gh`; the GitHub app connector is not used for writes).
+
+**Installation:** a Vibe skill is a directory containing a `SKILL.md`, so either symlink/copy the two directories into `~/.vibe/skills/`, or add this repo's root to `skill_paths` in your Vibe `config.toml`:
+
+```bash
+ln -s "$(pwd)/mistral-sw-product-manager" ~/.vibe/skills/mistral-sw-product-manager
+ln -s "$(pwd)/mistral-sw-team-manager" ~/.vibe/skills/mistral-sw-team-manager
+```
+
+Typical flow in Vibe: refine an issue with `mistral-sw-product-manager`, then hand the resulting issue(s) to `mistral-sw-team-manager` for implementation.
+
 ## Issue ↔ code traceability
 
 Issues and code are linked through the commit messages, in both directions:

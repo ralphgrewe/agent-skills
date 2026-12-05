@@ -7,6 +7,13 @@ At this stage nothing is wired into `sw-team-manager` or
 by hand against a hand-picked issue and records what happened. The goal is
 to gather enough evidence to decide go/no-go on Phase 2.
 
+Note: [#14](https://github.com/ralphgrewe/claude-skills-sw-team/issues/14)
+added Vibe-native ports of the two skills (`mistral-sw-product-manager/`,
+`mistral-sw-team-manager/` at repo root) that run *inside* the Vibe CLI using
+the `gh` CLI for GitHub I/O and a two-tier `devstral` → `mistral-large-4`
+model routing. This runbook's manual Phase 1 cycle above is unaffected and
+still the gate for Phase 2; the ported skills are a parallel, standalone path.
+
 ## Prerequisites
 
 - [Vibe CLI](https://github.com/mistralai/mistral-vibe) installed and on

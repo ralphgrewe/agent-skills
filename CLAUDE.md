@@ -58,6 +58,8 @@ No ticket annotations in source (they bloat and go stale). The link is one-direc
 
 Tracked under issue #2. Phase 1 is manual-only and lives in `scripts/mistral-implement.sh` + `docs/mistral-vibe-runbook.md`: an operator hand-picks a haiku-shaped issue, runs the script, and manually records success/failure/diff-quality/cost as a comment on #2. The script makes **no GitHub writes** (no comments, labels, closes, pushes) — everything after the Vibe run is manual review. Its cost/turn guardrails (`MAX_TURNS`, `MAX_PRICE`) live as variables at the top of the script, not as ad hoc flags. Phase 2 (wiring Vibe into `sw-team-manager` as a `Model: mistral` dispatch target, or a separate skill) is gated on an explicit go/no-go comment on #2 — don't start it without that.
 
+Separately, issue #14 added Vibe-native ports of the two skills at repo root — `mistral-sw-product-manager/SKILL.md` and `mistral-sw-team-manager/SKILL.md` — for use *inside* the Mistral Vibe CLI (GitHub I/O via the `gh` CLI, sub-agents via `agents_spawn`, two model tiers `devstral` → `mistral-large-4`, same `Claude-*` labels). These are standalone skills and do **not** wire Vibe into the Claude skills above; the Phase 2 gate on #2 is unchanged.
+
 ### Model routing across the whole system (not just sub-agents)
 
 The skills only control the sub-agent tier. The model running the `sw-team-product-manager` and `sw-team-manager` skills themselves is whatever the invoking session is set to (`/model`) — recommended as sonnet or better for both, since their judgment (refinement, planning, verification) steers everything downstream. See the table in `README.md` for the full cost-tiered rationale.
