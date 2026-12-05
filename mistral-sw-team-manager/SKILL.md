@@ -15,7 +15,7 @@ You are acting as the orchestrator (engineering manager), not the implementer. N
 - Comment: `gh issue comment N --body "..."`
 - Close: `gh issue close N`
 
-**Labels are additive, never replace wholesale.** Use `gh issue edit N --add-label "X"` — `--add-label` is natively additive, so the REST API's "labels replace the whole set" pitfall does not apply. Never use `--label` on an existing issue (it replaces the entire label set and would silently delete labels others applied manually, e.g. `Ralph-Haiku-Downgraded`). Keep the existing label names unchanged — `Claude`, `Claude-Edited`, `Claude-<Tier>-Solved`, `Claude-Model-Escalation` — so `scripts/escalation-stats.py` and the accumulated routing evidence keep working.
+**Labels are additive, never replace wholesale.** Use `gh issue edit N --add-label "X"` — `--add-label` is natively additive, so the REST API's "labels replace the whole set" pitfall does not apply. Never use `--label` on an existing issue (it replaces the entire label set and would silently delete labels others applied manually, e.g. `Ralph-Haiku-Downgraded`). This skill uses the `Mistral-*` label scheme — `Mistral`, `Mistral-Edited`, `Mistral-<Tier>-Solved`, `Mistral-Model-Escalation` — rather than the `Claude-*` names (the original Claude skills keep those so `scripts/escalation-stats.py` and the accumulated routing evidence keep working).
 
 ## Step 1: Gather the issues
 
@@ -32,7 +32,7 @@ For the set of issues, determine dependencies by reading their descriptions (doe
 
 For each issue, launch a Vibe sub-agent (child agent) via `agents_spawn` using this prompt template, filled in per issue. Parallel-group issues = multiple spawns in one message; sequential-group issues = one spawn at a time, waiting for each to finish and verifying before starting the next.
 
-**Entry points:** each issue body should contain an `## Entry points` section written by mistral-sw-product-manager (files to edit, files to read for context, docs/URLs). Before dispatching an issue, bring that section up to date with what you already know from planning and from previously completed issues — files they created or moved, relevant commit SHAs — via `gh issue edit N --body-file <file>` and add the "Claude-Edited" label (`gh issue edit N --add-label "Claude-Edited"`); add the section (with its disclaimer line "Starting points, not exhaustive — verify before relying on this, extend as you discover more.") if it's missing. Only write down knowledge you already have — don't spend extra exploration effort growing the list. This keeps the knowledge in the ticket rather than only in your conversation, so retries, escalations, and future sessions don't re-derive it.
+**Entry points:** each issue body should contain an `## Entry points` section written by mistral-sw-product-manager (files to edit, files to read for context, docs/URLs). Before dispatching an issue, bring that section up to date with what you already know from planning and from previously completed issues — files they created or moved, relevant commit SHAs — via `gh issue edit N --body-file <file>` and add the "Mistral-Edited" label (`gh issue edit N --add-label "Mistral-Edited"`); add the section (with its disclaimer line "Starting points, not exhaustive — verify before relying on this, extend as you discover more.") if it's missing. Only write down knowledge you already have — don't spend extra exploration effort growing the list. This keeps the knowledge in the ticket rather than only in your conversation, so retries, escalations, and future sessions don't re-derive it.
 
 **Model routing:** each issue body should contain a `## Model recommendation` section written by mistral-sw-product-manager (`Model: devstral|large`). Pass that value as the model of the spawned child agent. If the section is missing, default to `devstral`. Don't second-guess the recommendation upward on the first attempt — verification, the design review, and escalation handle underpowered attempts.
 
@@ -53,7 +53,7 @@ Steps:
 1. If anything required to implement this issue is ambiguous or missing (unclear
    acceptance criteria, missing config, conflicting instructions), do NOT guess — post
    a comment on the issue with your specific question (`gh issue comment N --body ...`,
-   add the "Claude" label via `gh issue edit N --add-label "Claude"`), do not implement
+   add the "Mistral" label via `gh issue edit N --add-label "Mistral"`), do not implement
    on a guess.
 2. Otherwise, implement the change described in issue #{N}.
 3. Add/update tests covering the change.
@@ -65,7 +65,7 @@ Steps:
 6. Comment on the issue using exactly this structure (`gh issue comment N --body-file ...`).
    Keep it brief: key points, not exhaustive lists. Do NOT enumerate every modified
    file — the commit itself is the authoritative file list; name a file only where it
-   aids orientation. Add the "Claude" label to the issue when posting this comment.
+   aids orientation. Add the "Mistral" label to the issue when posting this comment.
 
    ```markdown
    Implemented in commit {SHA} on branch {branch}.
@@ -96,9 +96,9 @@ Do not take a sub-agent's "done" summary at face value. After each child agent f
 
 Mechanical verification catches broken changes, not quiet design debt — with devstral as the default implementer, the failure mode to guard against is not failing tests but design flaws that pass them and accumulate over time. So once the checks above pass, launch a review sub-agent (via `agents_spawn`) on model `mistral-large-4` rather than reading the diff yourself (this keeps the diff out of your context). Prompt it to inspect `git diff <commit>~1 <commit>` in {repo_path} against the issue body and report **design/architecture findings only, no style nits**: duplicated logic that should reuse an existing helper, new code that ignores the codebase's existing patterns or abstractions, responsibilities placed in the wrong module, hardcoded values that clearly need to be configurable, missing error handling on paths the issue's acceptance criteria care about. Instruct it to end with a verdict line: `DESIGN: OK` or `DESIGN: FLAWED` followed by one line per finding.
 
-- `OK` → the issue is done. Add the tier-correct `Claude-<Tier>-Solved` label to the issue with `gh issue edit N --add-label "..."`:
-  - If devstral was dispatched: add `Claude-Devstral-Solved`.
-  - If large was dispatched: add `Claude-Large-Solved`.
+- `OK` → the issue is done. Add the tier-correct `Mistral-<Tier>-Solved` label to the issue with `gh issue edit N --add-label "..."`:
+  - If devstral was dispatched: add `Mistral-Devstral-Solved`.
+  - If large was dispatched: add `Mistral-Large-Solved`.
 - `FLAWED` → treat it as failed verification and escalate per the rule below, quoting the findings in the addendum.
 
 After a verified, completed issue, update the `## Entry points` section of not-yet-dispatched issues it affects (files it created, moved, or made obsolete, plus the commit SHA) — you have this knowledge in hand right now, and writing it into the tickets is what spares the next dispatch (or a future session) from re-deriving it.
@@ -112,7 +112,7 @@ If verification fails — the diff doesn't actually implement the issue, tests f
 - what verification or the design review found wrong,
 - an instruction to first inspect the current state and either fix forward or cleanly revert before re-implementing.
 
-When escalating, also post a short comment on the issue (`gh issue comment N --body ...`) and add the "Claude-Model-Escalation" label (`gh issue edit N --add-label "Claude-Model-Escalation"`): the tier change (from → to model) and the one-line reason the smaller model's attempt was rejected. These comments are the raw data for tuning the model-recommendation criteria — over time, patterns in them are what tell us which issue shapes genuinely need large rather than devstral. Note: the "Claude-Model-Escalation" label remains on the issue as evidence of the escalation history; if the escalated attempt then passes design review, the escalated tier's `Claude-<Tier>-Solved` label (`Claude-Large-Solved` if escalated from devstral to large) is added alongside it — the issue will carry both labels.
+When escalating, also post a short comment on the issue (`gh issue comment N --body ...`) and add the "Mistral-Model-Escalation" label (`gh issue edit N --add-label "Mistral-Model-Escalation"`): the tier change (from → to model) and the one-line reason the smaller model's attempt was rejected. These comments are the raw data for tuning the model-recommendation criteria — over time, patterns in them are what tell us which issue shapes genuinely need large rather than devstral. Note: the "Mistral-Model-Escalation" label remains on the issue as evidence of the escalation history; if the escalated attempt then passes design review, the escalated tier's `Mistral-<Tier>-Solved` label (`Mistral-Large-Solved` if escalated from devstral to large) is added alongside it — the issue will carry both labels.
 
 If verification fails on large, stop and surface the issue to the user instead. This rule is not optional: when issues run on a model below large — especially unattended — the failure mode to guard against is a cheap model half-implementing a change and closing the issue anyway. Mention any escalations (issue, from → to model, reason) in the Step 5 summary.
 

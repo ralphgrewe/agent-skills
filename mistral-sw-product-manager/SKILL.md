@@ -12,12 +12,12 @@ You are acting as the product manager, not the implementer. Never write code you
 - Sub-issues (children): `gh api repos/{owner}/{repo}/issues/N/sub_issues`
 - Parent (if this is already a sub-issue): check `gh api repos/{owner}/{repo}/issues/N/timeline` for sub-issue events, plus the body's "Blocked by #N" line
 - Update the body: write the new body to a temp file, then `gh issue edit N --body-file <file>`
-- Create an issue: `gh issue create --title "..." --body-file <file> --label "Claude"`
+- Create an issue: `gh issue create --title "..." --body-file <file> --label "Mistral"`
 - Comment: `gh issue comment N --body "..."`
 - Attach a sub-issue to a parent: `gh api -X POST repos/{owner}/{repo}/issues/N/sub_issues -f sub_issue_id=<id>`
 - Reorder sub-issues: `gh api -X PATCH repos/{owner}/{repo}/issues/N/sub_issues/<sub_issue_id>/reprioritize -f after_id=<id>`
 
-**Labels are additive, never replace wholesale.** Use `gh issue edit N --add-label "X"` — `--add-label` is natively additive, so the REST API's "labels replace the whole set" pitfall does not apply. Never use `--label` on an existing issue (it replaces the entire label set and would silently delete labels others applied manually). `--label` is fine only on `gh issue create`, where the issue has no labels yet. Keep the existing label names unchanged — `Claude`, `Claude-Edited`, `Claude-<Tier>-Solved`, `Claude-Model-Escalation` — so `scripts/escalation-stats.py` and the accumulated routing evidence keep working.
+**Labels are additive, never replace wholesale.** Use `gh issue edit N --add-label "X"` — `--add-label` is natively additive, so the REST API's "labels replace the whole set" pitfall does not apply. Never use `--label` on an existing issue (it replaces the entire label set and would silently delete labels others applied manually). `--label` is fine only on `gh issue create`, where the issue has no labels yet. This skill uses the `Mistral-*` label scheme — `Mistral`, `Mistral-Edited`, `Mistral-<Tier>-Solved`, `Mistral-Model-Escalation` — rather than the `Claude-*` names (the original Claude skills keep those so `scripts/escalation-stats.py` and the accumulated routing evidence keep working).
 
 ## Step 1: Read the issue
 
@@ -32,7 +32,7 @@ From the issue body and comments, work out:
 
 Do not guess at any of these. If something is unclear, ask the user directly in conversation — use the `ask_user_question` tool for concrete choices between options, plain text for open-ended questions. Ask everything you need in as few rounds as possible, but keep asking until there are no open questions left; don't move on with an assumption standing in for an answer.
 
-Once it's clear, write a refined version of the issue: a crisp problem statement, explicit acceptance criteria, called-out edge cases, anything explicitly out of scope, an entry-points section, and a model recommendation (see below). Update the issue on GitHub with `gh issue edit N --body-file <file>` and add the "Claude-Edited" label with `gh issue edit N --add-label "Claude-Edited"` so the refined spec lives where the implementer will look for it — don't invent scope the user didn't confirm, and don't discard context from the original author.
+Once it's clear, write a refined version of the issue: a crisp problem statement, explicit acceptance criteria, called-out edge cases, anything explicitly out of scope, an entry-points section, and a model recommendation (see below). Update the issue on GitHub with `gh issue edit N --body-file <file>` and add the "Mistral-Edited" label with `gh issue edit N --add-label "Mistral-Edited"` so the refined spec lives where the implementer will look for it — don't invent scope the user didn't confirm, and don't discard context from the original author.
 
 ### Entry points
 
@@ -79,7 +79,7 @@ If it genuinely fits in one step, stop here — the refined issue is ready for `
 If it needs breaking down, split it into small, independently valuable, agile increments:
 - Prefer small vertical slices that each deliver something testable and reviewable on their own, over horizontal layers (avoid splitting into "add models" / "add API" / "add UI" unless the work is genuinely only sequential that way)
 - Make dependencies between sub-issues explicit: state "Blocked by #N" (not just "depends on #N") in the body of the dependent issue.
-- For each sub-issue: create it with `gh issue create --title ... --body-file ... --label "Claude"` — clear title, refined body (problem, acceptance criteria, out of scope, entry points and model recommendation per Step 2), carrying over labels/type from the parent where relevant. Judge the model per sub-issue, not from the parent — breaking down often turns a large-sized parent into devstral/large-sized slices. Likewise scope the entry points per sub-issue to what that slice actually touches, rather than copying the parent's full list.
+- For each sub-issue: create it with `gh issue create --title ... --body-file ... --label "Mistral"` — clear title, refined body (problem, acceptance criteria, out of scope, entry points and model recommendation per Step 2), carrying over labels/type from the parent where relevant. Judge the model per sub-issue, not from the parent — breaking down often turns a large-sized parent into devstral/large-sized slices. Likewise scope the entry points per sub-issue to what that slice actually touches, rather than copying the parent's full list.
 - Attach each new issue to the parent with `gh api -X POST repos/{owner}/{repo}/issues/N/sub_issues -f sub_issue_id=<id>`
 - Order them to match intended implementation order with `gh api -X PATCH repos/{owner}/{repo}/issues/N/sub_issues/<sub_issue_id>/reprioritize -f after_id=<id>` if the creation order doesn't already reflect it
 
