@@ -1,14 +1,31 @@
-# claude-skills-sw-team
-Skills to make claude act like an agile SW development team
+# Agent Skills
+Contains skills to make AI Agents - so far, claude and mistral vibe have been used - act like an engineering team.
 
-## Skills
+## Claude Skills
+
+### Claude Skills Overview
 
 - **sw-team-product-manager** — Refines a GitHub issue and, if needed, breaks it down into small, agile sub-issues ready for implementation. Asks the user to clarify anything ambiguous rather than guessing. Run this first.
 - **sw-team-manager** — Implementation orchestrator. Takes a GitHub issue (or a set of sub-issues), plans parallel vs. sequential work, and dispatches sub-agents to implement, test, and close each one.
 
 Typical flow: refine an issue with `sw-team-product-manager`, then hand the resulting issue(s) to `sw-team-manager` for implementation.
 
-## Mistral Vibe skills
+### Claude Cost Optimized Routing
+
+Cost-tiered routing: run the biggest model where the context exploration and judgment happens, the smallest where the work is well-specified.
+
+| Role | Model | Why |
+|---|---|---|
+| `sw-team-product-manager` | sonnet or fable/opus | Explores the largest context (issue history, codebase, user intent) and its decisions steer everything downstream — including each issue's model recommendation. |
+| `sw-team-manager` | sonnet | Mostly plans, dispatches, and verifies; doesn't write code itself. |
+| Implementation sub-agents | haiku by default (per issue) | Chosen from the `## Model recommendation` section the product manager writes into each issue. Haiku unless the issue names concrete evidence it would fail (then sonnet); defaults to haiku if the section is absent. Opus is never dispatched upfront — escalation only. |
+| Design-review sub-agent | sonnet | Reviews every verified commit for design/architecture smells, so haiku-first routing doesn't quietly accumulate design debt. |
+
+The skills only control the sub-agent tier: the model for the product manager and manager is whatever the session invoking the skill runs on (set via `/model`). If verification or the design review of an implementation fails, `sw-team-manager` mandatorily escalates that issue one tier up (haiku → sonnet → opus) before involving you, adds the "Claude-Model-Escalation" label, and records the escalation reason as an issue comment — querying that label pulls up all escalated issues, and those comments are the data for refining the haiku/sonnet criteria over time.
+
+## Mistral Vibe Skills
+
+### Mistral Vibe Skills Overview
 
 The same two skills ported for the [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) (issue #14):
 
@@ -17,7 +34,7 @@ The same two skills ported for the [Mistral Vibe CLI](https://github.com/mistral
 
 Both ported skills keep the existing label names (`Claude`, `Claude-Edited`, `Claude-<Tier>-Solved`, `Claude-Model-Escalation`) and use `gh issue edit --add-label` for additive labeling.
 
-**Prerequisite:** the [`gh` CLI](https://cli.github.com/) installed and authenticated (all GitHub reads/writes in these skills go through `gh`; the GitHub app connector is not used for writes).
+**Prerequisite:** the [`gh` CLI](https://cli.github.com/) installed and authenticated (all GitHub reads/writes in these skills go through `gh`; the GitHub app connector is not used for writes). Vibe github connector currently allows read-only access and therefore is not usable for the skills here.
 
 **Installation:** a Vibe skill is a directory containing a `SKILL.md`, so either symlink/copy the two directories into `~/.vibe/skills/`, or add this repo's root to `skill_paths` in your Vibe `config.toml`:
 
@@ -25,6 +42,7 @@ Both ported skills keep the existing label names (`Claude`, `Claude-Edited`, `Cl
 ln -s "$(pwd)/mistral-sw-product-manager" ~/.vibe/skills/mistral-sw-product-manager
 ln -s "$(pwd)/mistral-sw-team-manager" ~/.vibe/skills/mistral-sw-team-manager
 ```
+More Information about Mistral Vibe skills can be found [here](https://docs.mistral.ai/vibe/code/cli/skills) in the Vibe documentation.
 
 Typical flow in Vibe: refine an issue with `mistral-sw-product-manager`, then hand the resulting issue(s) to `mistral-sw-team-manager` for implementation.
 
@@ -52,16 +70,3 @@ git log --follow --format='%s%n%b' -- path/to/file | grep -oE '#[0-9]+' | sort -
 # All commits for a given issue
 git log --oneline --grep='#42'
 ```
-
-## Recommended models
-
-Cost-tiered routing: run the biggest model where the context exploration and judgment happens, the smallest where the work is well-specified.
-
-| Role | Model | Why |
-|---|---|---|
-| `sw-team-product-manager` | sonnet or fable/opus | Explores the largest context (issue history, codebase, user intent) and its decisions steer everything downstream — including each issue's model recommendation. |
-| `sw-team-manager` | sonnet | Mostly plans, dispatches, and verifies; doesn't write code itself. |
-| Implementation sub-agents | haiku by default (per issue) | Chosen from the `## Model recommendation` section the product manager writes into each issue. Haiku unless the issue names concrete evidence it would fail (then sonnet); defaults to haiku if the section is absent. Opus is never dispatched upfront — escalation only. |
-| Design-review sub-agent | sonnet | Reviews every verified commit for design/architecture smells, so haiku-first routing doesn't quietly accumulate design debt. |
-
-The skills only control the sub-agent tier: the model for the product manager and manager is whatever the session invoking the skill runs on (set via `/model`). If verification or the design review of an implementation fails, `sw-team-manager` mandatorily escalates that issue one tier up (haiku → sonnet → opus) before involving you, adds the "Claude-Model-Escalation" label, and records the escalation reason as an issue comment — querying that label pulls up all escalated issues, and those comments are the data for refining the haiku/sonnet criteria over time.
