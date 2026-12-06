@@ -1,0 +1,19 @@
+# Mistral Vibe MCP server snippet: SPICE circuit simulation (ngspice) via ltspice-mcp
+# (source: https://github.com/cognitohazard/ltspice-mcp, stable release installed from PyPI via `uvx`)
+#
+# The server is named `spice` — NOT `ltspice` (that name collides with LTspice's
+# own MCP server per upstream docs). On this machine only ngspice is installed
+# (/usr/bin/ngspice, ngspice 45.2); the server drives ngspice, not LTspice.
+#
+# Activation path A: append this block to ~/.vibe/config.toml (do NOT overwrite
+# existing content — merge/append only; back up the file first).
+#
+# Activation path B: run the equivalent CLI command below instead of pasting TOML.
+#
+# vibe mcp add spice --transport stdio --command uvx --arg ltspice-mcp
+
+[[mcp_servers]]
+name = "spice"
+transport = "stdio"
+command = "uvx"
+args = ["ltspice-mcp"]

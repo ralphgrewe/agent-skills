@@ -91,3 +91,65 @@ keep values out of this repo entirely.
 3. Confirm the tools appear as `mcp_kicad_*` in the session's tool list.
 4. Confirm a clean stdio handshake — the server starts without crashing (check
    `~/.vibe/logs/vibe.log` if a tool call fails).
+
+# ngspice simulation by MCP
+
+This wires the [ltspice-mcp](https://github.com/cognitohazard/ltspice-mcp) MCP
+server into Mistral Vibe CLI as a stdio MCP server named **`spice`**, giving
+SPICE circuit-simulation tasks first-class tool access (`mcp_spice_*` tools).
+On this machine only **ngspice 45.2** is installed (`/usr/bin/ngspice`, no
+LTspice), so the server drives **ngspice** with netlists (`.cir`); `.asc`
+schematic editing is LTspice-only and out of scope.
+
+The server is named `spice` — never `ltspice`, which collides with LTspice's
+own MCP server per the upstream docs.
+
+## Prerequisites
+
+- **uv / uvx** — installed on this machine (`uvx` on PATH); the server is run
+  straight from PyPI, no local clone or venv needed.
+- **Python ≥ 3.11** — required by ltspice-mcp (this machine has Python 3.14).
+- **ngspice on PATH** — `/usr/bin/ngspice` (ngspice 45.2). LTspice is not
+  installed and not required for ngspice use.
+
+## Activation (two equivalent paths)
+
+### Path A — paste the TOML snippet
+
+Append the `[[mcp_servers]]` block from [`./MCP/spice-mcp.toml`](./MCP/spice-mcp.toml)
+to `~/.vibe/config.toml`. **Append — never overwrite**: the file already holds
+other settings (e.g. `theme`, the `kicad` server). Back it up first:
+
+```bash
+cp ~/.vibe/config.toml /tmp/vibe-config-backup.toml
+```
+
+### Path B — CLI command
+
+```bash
+vibe mcp add spice --transport stdio --command uvx --arg ltspice-mcp
+```
+
+Both paths write the same entry into `~/.vibe/config.toml`.
+
+## Verification
+
+1. Reload the config: run `/reload` in the Vibe CLI (or restart Vibe).
+2. List MCP servers: `vibe mcp` / the `/mcp` slash command shows `spice`
+   (alongside `kicad`).
+3. Confirm the tools appear as `mcp_spice_*` in the session's tool list.
+4. Confirm a clean stdio handshake — the server starts without crashing (check
+   `~/.vibe/logs/vibe.log` if a tool call fails).
+
+## Usage rule (agent instruction)
+
+**Always use the `spice` MCP server for SPICE simulation.** Do **not** invoke
+`ngspice` from the shell, and do **not** hand-parse `.raw` / `.wrdata` output
+files — let the `mcp_spice_*` tools run the simulation and interpret the
+results.
+
+## Housekeeping
+
+The server keeps its job/result files in a `.ltspice-mcp/` working directory —
+add `.ltspice-mcp/` to `.gitignore` so simulation artifacts are never
+committed.
