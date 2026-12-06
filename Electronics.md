@@ -136,7 +136,8 @@ Both paths write the same entry into `~/.vibe/config.toml`.
 
 1. Reload the config: run `/reload` in the Vibe CLI (or restart Vibe).
 2. List MCP servers: `vibe mcp` / the `/mcp` slash command shows `spice`
-   (alongside `kicad`).
+   (this CLI version exposes `vibe mcp add` / `vibe mcp remove`; inside a
+   session, `/mcp` lists servers).
 3. Confirm the tools appear as `mcp_spice_*` in the session's tool list.
 4. Confirm a clean stdio handshake — the server starts without crashing (check
    `~/.vibe/logs/vibe.log` if a tool call fails).
