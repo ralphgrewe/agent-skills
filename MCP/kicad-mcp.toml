@@ -1,0 +1,24 @@
+# Mistral Vibe MCP server snippet: KiCAD PCB Design Assistant
+# (source: ~/source/KiCAD-MCP-Server, stdio server started via `node dist/index.js`)
+#
+# Activation path A: append this block to ~/.vibe/config.toml (do NOT overwrite
+# existing content — merge/append only; back up the file first).
+#
+# Activation path B: run the equivalent CLI command below instead of pasting TOML.
+#
+# vibe mcp add kicad --transport stdio --command node --arg /home/ralph/source/KiCAD-MCP-Server/dist/index.js --env NODE_ENV=production --env LOG_LEVEL=info --env KICAD_AUTO_LAUNCH=false --env KICAD_MCP_DEV=0 --env PYTHONPATH=/snap/kicad/current/usr/lib/python3/dist-packages:/snap/kicad/current/usr/share/kicad/scripting/plugins
+
+[[mcp_servers]]
+name = "kicad"
+transport = "stdio"
+command = "node"
+args = ["/home/ralph/source/KiCAD-MCP-Server/dist/index.js"]
+
+[mcp_servers.env]
+NODE_ENV = "production"
+LOG_LEVEL = "info"
+KICAD_AUTO_LAUNCH = "false"
+KICAD_MCP_DEV = "0"
+# Snap-installed KiCAD on this machine (NOT the deb path /usr/lib/kicad/...
+# used in the upstream examples). Adjust per platform — see Electronics.md.
+PYTHONPATH = "/snap/kicad/current/usr/lib/python3/dist-packages:/snap/kicad/current/usr/share/kicad/scripting/plugins"
