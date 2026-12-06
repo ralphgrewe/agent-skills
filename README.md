@@ -23,6 +23,10 @@ Cost-tiered routing: run the biggest model where the context exploration and jud
 
 The skills only control the sub-agent tier: the model for the product manager and manager is whatever the session invoking the skill runs on (set via `/model`). If verification or the design review of an implementation fails, `sw-team-manager` mandatorily escalates that issue one tier up (haiku → sonnet → opus) before involving you, adds the "Claude-Model-Escalation" label, and records the escalation reason as an issue comment — querying that label pulls up all escalated issues, and those comments are the data for refining the haiku/sonnet criteria over time.
 
+### Claude Labels
+
+The Claude skills tag issues with the `Claude-*` scheme, always additively (never replacing existing labels): `Claude` (skill-touched / needs attention), `Claude-Edited` (issue body refined by the product manager), `Claude-<Tier>-Solved` (solved at that model tier, e.g. `Claude-Haiku-Solved`), and `Claude-Model-Escalation` (escalated one tier up after a failed attempt).
+
 ## Mistral Vibe Skills
 
 ### Mistral Vibe Skills Overview
@@ -32,7 +36,7 @@ The same two skills ported for the [Mistral Vibe CLI](https://github.com/mistral
 - **mistral-sw-product-manager** — same refinement/breakdown flow as `sw-team-product-manager`, but with all GitHub I/O via the `gh` CLI, clarifying questions via Vibe's `ask_user_question`, and a two-tier `Model: devstral|large` recommendation (devstral default).
 - **mistral-sw-team-manager** — same orchestration flow as `sw-team-manager`, but dispatching Vibe sub-agents (`agents_spawn`, one per issue, parallel = multiple spawns in one message), verifying via `gh`, running the mandatory design review on `mistral-large-4`, and escalating devstral → large on failure.
 
-Both ported skills keep the existing label names (`Claude`, `Claude-Edited`, `Claude-<Tier>-Solved`, `Claude-Model-Escalation`) and use `gh issue edit --add-label` for additive labeling.
+Both ported skills use the `Mistral-*` label scheme — `Mistral`, `Mistral-Edited`, `Mistral-<Tier>-Solved` (e.g. `Mistral-Devstral-Solved`), `Mistral-Model-Escalation` — applied additively via `gh issue edit --add-label`. (The original Claude skills keep the `Claude-*` names, so `scripts/escalation-stats.py` and the accumulated routing evidence keep working.)
 
 **Prerequisite:** the [`gh` CLI](https://cli.github.com/) installed and authenticated (all GitHub reads/writes in these skills go through `gh`; the GitHub app connector is not used for writes). Vibe github connector currently allows read-only access and therefore is not usable for the skills here.
 
