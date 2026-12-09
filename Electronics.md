@@ -154,3 +154,21 @@ results.
 The server keeps its job/result files in a `.ltspice-mcp/` working directory —
 add `.ltspice-mcp/` to `.gitignore` so simulation artifacts are never
 committed.
+
+## Electronics skills
+
+Three Vibe skills in this repo build on these MCP servers to take an
+electronics design from request to PCB layout (issue #18):
+
+- **`mistral-electronics-product-manager`** — refines a design request into a
+  structured spec with target specs, constraints, and per-sub-step acceptance
+  criteria.
+- **`mistral-electronics-circuit-designer`** — writes the ngspice netlist,
+  simulates and optimizes via `mcp_spice_*` until the acceptance criteria
+  pass, then exports the validated circuit as a KiCAD schematic via
+  `mcp_kicad_*`.
+- **`mistral-electronics-pcb-designer`** — takes the validated KiCAD schematic
+  and produces the PCB layout (placement, routing, DRC) via `mcp_kicad_*`.
+
+Typical flow: PM → circuit-designer → pcb-designer. See the
+"Electronics Skills" section in [`README.md`](./README.md) for installation.

@@ -50,6 +50,24 @@ More Information about Mistral Vibe skills can be found [here](https://docs.mist
 
 Typical flow in Vibe: refine an issue with `mistral-sw-product-manager`, then hand the resulting issue(s) to `mistral-sw-team-manager` for implementation.
 
+## Electronics Skills
+
+Three skills that make Mistral Vibe simulate and design electronic circuits end-to-end (issue #18), following the same PM → designer pattern as the software skills above. They require the `spice` (ngspice) and `kicad` MCP servers to be configured — see [`Electronics.md`](./Electronics.md) for setup.
+
+- **mistral-electronics-product-manager** — refines an electronics design request: asks clarifying questions (target specs, constraints, topology preferences), breaks the circuit design into sub-steps, and defines explicit acceptance criteria per sub-step. Run this first.
+- **mistral-electronics-circuit-designer** — designs an analog building block (filter, amplifier, oscillator, power supply) from the refined spec: writes the ngspice netlist, simulates and optimizes via the `spice` MCP server (`mcp_spice_*`) until acceptance criteria are met, then exports the validated result as a KiCAD schematic via the `kicad` MCP server (`mcp_kicad_*`).
+- **mistral-electronics-pcb-designer** — takes a validated KiCAD schematic and produces a PCB layout (component placement, routing, DRC) via `mcp_kicad_*`.
+
+Typical flow: describe the circuit you want → `mistral-electronics-product-manager` refines the spec → `mistral-electronics-circuit-designer` simulates and exports to KiCAD → `mistral-electronics-pcb-designer` lays out the PCB.
+
+**Installation:** same as the other Vibe skills — symlink the three directories into `~/.vibe/skills/`:
+
+```bash
+ln -s "$(pwd)/mistral-electronics-product-manager" ~/.vibe/skills/mistral-electronics-product-manager
+ln -s "$(pwd)/mistral-electronics-circuit-designer" ~/.vibe/skills/mistral-electronics-circuit-designer
+ln -s "$(pwd)/mistral-electronics-pcb-designer" ~/.vibe/skills/mistral-electronics-pcb-designer
+```
+
 ## Issue ↔ code traceability
 
 Issues and code are linked through the commit messages, in both directions:
