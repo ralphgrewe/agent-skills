@@ -14,6 +14,7 @@ Analog building blocks only: filters, amplifiers, oscillators, power supplies (l
 - **Always use the `spice` MCP server for SPICE simulation.** Call `mcp_spice_*` tools to write netlists, run simulations, analyze results, and verify. Do **not** invoke `ngspice` from the shell, and do **not** hand-parse `.raw` / `.wrdata` / `.out` output files — let the `mcp_spice_*` tools run the simulation and interpret the results.
 - **Always use the `kicad` MCP server for schematic export.** Call `mcp_kicad_*` tools to create the project, place components, wire nets, and save. Do not hand-edit `.kicad_sch` files.
 - The `spice` and `kicad` servers are configured in `~/.vibe/config.toml` — see `Electronics.md` in this repo for setup. If the tools are missing, stop and tell the user to configure them first.
+- **Never emit two visible text properties at identical coordinates on one symbol.** A placed symbol's visible `Reference` and `Value` fields must not share the same (x, y) — overlapping labels render as unreadable double text. Check and fix label placement during export (see Step 4, "Check label placement").
 
 ## Workflow
 
@@ -50,7 +51,8 @@ When the full circuit passes all acceptance criteria:
 2. **Place components** — `mcp_kicad_add_schematic_component` / `mcp_kicad_batch_add_components` for every part in the final netlist, with correct values and footprints.
 3. **Wire the nets** — `mcp_kicad_add_schematic_wire` / `mcp_kicad_batch_connect` / `mcp_kicad_add_schematic_net_label` to connect everything per the validated netlist.
 4. **Annotate and validate** — `mcp_kicad_annotate_schematic`, then `mcp_kicad_run_erc` / `mcp_kicad_validate_schematic` to confirm the schematic is clean.
-5. **Save** — `mcp_kicad_save_project`.
+5. **Check label placement** — for every placed symbol, verify with `mcp_kicad_get_schematic_component` that the visible `Reference` and `Value` fields do **not** share the same (x, y) coordinates. If they collide, reposition them: `Reference` above the symbol, `Value` below it — e.g. symbol-space (0, +3.81) / (0, -3.81), with a larger offset for wide symbols such as op-amps and connectors — and rotate the offset by the symbol's placement angle (90°/180°/270°). Apply the fix via `mcp_kicad_set_schematic_property_position`, or `mcp_kicad_batch_set_schematic_property_positions` when many symbols are affected (or `mcp_kicad_autoplace_schematic_fields`); `set_schematic_property_position` takes sheet-absolute coordinates and converts to the symbol-local frame automatically, so do not hand-compute the rotation in sheet coordinates. Then re-check with `mcp_kicad_get_schematic_component` and re-run `mcp_kicad_run_erc` — all **before** `mcp_kicad_save_project`. Hidden fields (`Footprint`, `Datasheet`, power-symbol `Reference`) may stay at the anchor and are exempt from this check. Never hand-edit the `.kicad_sch` to set offsets.
+6. **Save** — `mcp_kicad_save_project`.
 
 ### Step 5: Report
 
