@@ -71,3 +71,12 @@ Write a structured design spec the user can review. Include:
 ## Step 5: Hand off
 
 Report back to the user: the final design spec, the ordered list of sub-steps with their acceptance criteria, and a clear statement that the spec is ready for `mistral-electronics-circuit-designer`. Do not proceed to design or simulation yourself — that is the circuit-designer skill's job.
+
+## GitHub issue tracking (optional)
+
+The user may pass a GitHub issue number as input (e.g. "refine issue #42" or "issue 42: design a 3rd-order low-pass filter"). When an issue number is given:
+
+- Use the `gh` CLI for all GitHub I/O: `gh issue view N --json number,title,body,state,labels` to read it, `gh issue comment N --body "..."` to comment, `gh issue close N` to close. Resolve owner/repo from the current git remote (`git remote get-url origin`) when not given explicitly.
+- Treat the issue body as the design request (alongside any free-text request the user gave).
+- When the spec is complete, verified against the request (all clarifications resolved, acceptance criteria explicit), and handed off per Step 5, post a closing comment containing the commit SHA of any spec file committed to the repo (or the request context if nothing was committed) and close the issue: `gh issue comment N --body "Spec complete and handed off to mistral-electronics-circuit-designer. Commit: {SHA}."` then `gh issue close N`.
+- **Closing gate:** close only when the spec is complete and all acceptance criteria are explicit — if blocked on an open question, leave the issue open and post the question as a comment instead.

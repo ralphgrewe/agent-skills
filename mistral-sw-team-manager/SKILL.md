@@ -79,7 +79,7 @@ Steps:
    **Notes** (optional, only if relevant)
    - <limitations, follow-ups, decisions made>
    ```
-7. If implemented successfully and tests pass, close the issue (`gh issue close N`). If blocked per step 1, leave it open.
+7. If implemented successfully and tests pass, close the issue (`gh issue close N`). If blocked per step 1, leave it open. **Closing gate:** an issue may only be closed when tests pass **and** the design review (Step 4) returned `DESIGN: OK` — never close on tests alone. Blocked issues stay open.
 
 Report back to me: files changed, test result, commit SHA, whether the issue was
 closed or left blocked (and why).
@@ -91,6 +91,8 @@ Do not take a sub-agent's "done" summary at face value. After each child agent f
 - Check `git log -1` and `git diff <commit>~1` for the actual change.
 - Confirm tests were actually run and passed (re-run the test command yourself if in doubt).
 - Confirm the issue comment and close/open state on GitHub matches what was reported (`gh issue view N --json state,comments,labels`), and that the comment follows the required structure (commit SHA + branch, "What changed", "New tests") with a SHA that matches the actual commit, and that the commit message ends with "Closes #{N}".
+
+**Verification gate (explicit):** an issue counts as verified only when **both** hold — (a) tests pass, and (b) the design review below returns `DESIGN: OK`. Neither alone is sufficient; do not treat an issue as done, and do not let it be closed, until both are true.
 
 ### Design review (mandatory)
 
@@ -116,6 +118,16 @@ When escalating, also post a short comment on the issue (`gh issue comment N --b
 
 If verification fails on large, stop and surface the issue to the user instead. This rule is not optional: when issues run on a model below large — especially unattended — the failure mode to guard against is a cheap model half-implementing a change and closing the issue anyway. Mention any escalations (issue, from → to model, reason) in the Step 5 summary.
 
-## Step 5: Summarize
+## Step 5: Close the parent tracking issue
 
-After all groups are processed, give the user a concise summary: which issues were implemented and closed, which are blocked (with the open question), and the commit SHAs — so they can review/push at their own discretion. Never push to remote yourself unless explicitly asked.
+When the input was a parent issue with sub-issues (Step 1 expanded it), the parent stays open while sub-issues are being worked — it is the implementation-tracking ticket and the only issue allowed to remain open mid-run. Once **all** sub-issues are implemented, verified (tests pass **and** design review `DESIGN: OK`), and individually closed, close the parent too:
+
+1. Confirm every sub-issue is closed: `gh api repos/{owner}/{repo}/issues/{parent}/sub_issues --jq '.[].state'` — all must be `CLOSED`. If any sub-issue is still open (blocked, failed verification, escalated), leave the parent open and say why in the Step 6 summary.
+2. Post a closing comment on the parent containing the final commit SHA (the last merged sub-issue commit, or the aggregate SHA if you made a final integration commit): `gh issue comment {parent} --body "All sub-issues implemented, verified (tests pass + DESIGN: OK), and closed. Final commit: {SHA}."` — the SHA in the comment is the ticket → commit traceability link.
+3. Close the parent: `gh issue close {parent}`.
+
+If the input was a single issue (no parent), this step is a no-op — the sub-agent already closed it in Step 3.7.
+
+## Step 6: Summarize
+
+After all groups are processed, give the user a concise summary: which issues were implemented and closed, which are blocked (with the open question), whether the parent tracking issue was closed (with its closing-comment SHA), and the commit SHAs — so they can review/push at their own discretion. Never push to remote yourself unless explicitly asked.

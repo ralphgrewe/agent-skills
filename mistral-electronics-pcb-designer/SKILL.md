@@ -76,3 +76,12 @@ Report back to the user:
 - DRC result (must be zero violations)
 - Exported files (if any)
 - The `.kicad_pcb` file path
+
+## GitHub issue tracking (optional)
+
+The user may pass a GitHub issue number as input (e.g. "layout issue #42" for a validated schematic). When an issue number is given:
+
+- Use the `gh` CLI for all GitHub I/O: `gh issue view N --json number,title,body,state,labels` to read it, `gh issue comment N --body "..."` to comment, `gh issue close N` to close. Resolve owner/repo from the current git remote (`git remote get-url origin`) when not given explicitly.
+- After DRC comes back clean (zero violations, Step 6) and the board is saved, commit the `.kicad_pcb` and any exported fab files locally (do NOT push) with a message ending in `Closes #N`, then capture the commit SHA (`git rev-parse HEAD`).
+- Post a closing comment containing the commit SHA and close the issue: `gh issue comment N --body "PCB layout complete in commit {SHA}. DRC clean (zero violations)."` then `gh issue close N`.
+- **Closing gate:** close only when DRC is clean (zero violations) and the board is saved — never close with outstanding DRC violations. If blocked (e.g. unroutable nets), leave the issue open and comment with the blocker.

@@ -63,3 +63,12 @@ Report back to the user:
 - Any deviations from the spec and why
 
 The validated KiCAD schematic is the hand-off artifact for `mistral-electronics-pcb-designer`.
+
+## GitHub issue tracking (optional)
+
+The user may pass a GitHub issue number as input (e.g. "implement issue #42" alongside a spec). When an issue number is given:
+
+- Use the `gh` CLI for all GitHub I/O: `gh issue view N --json number,title,body,state,labels` to read it, `gh issue comment N --body "..."` to comment, `gh issue close N` to close. Resolve owner/repo from the current git remote (`git remote get-url origin`) when not given explicitly.
+- After the full circuit passes all acceptance criteria (Step 3) and the KiCAD export is validated (Step 4), commit the KiCAD project and any netlist/spec files locally (do NOT push) with a message ending in `Closes #N`, then capture the commit SHA (`git rev-parse HEAD`).
+- Post a closing comment containing the commit SHA and close the issue: `gh issue comment N --body "Implemented and verified in commit {SHA}. All acceptance criteria pass (simulation + KiCAD export)."` then `gh issue close N`.
+- **Closing gate:** close only when every acceptance criterion passes in simulation **and** the KiCAD export is validated (ERC clean, labels placed) — never close on partial simulation passes. If blocked, leave the issue open and comment with the blocker.

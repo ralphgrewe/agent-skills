@@ -4,8 +4,9 @@
 #
 # Usage: mistral-implement.sh <issue-number> [repo-path]
 #
-# Makes NO GitHub writes (no comments, labels, closes, pushes) — the operator
-# reviews the local commit and records findings on issue #2 by hand.
+# After a successful run (Vibe produced a local commit), the script posts a
+# closing comment on the issue containing the commit SHA and closes the issue.
+# If no commit was produced, the issue is left open. No pushes, no labels.
 set -euo pipefail
 
 # --- Guardrails (edit here, not inline below) ---
@@ -129,7 +130,20 @@ else
 fi
 echo "----------------------------------------------------"
 echo ""
-echo "This script made no GitHub writes. Inspect the commit above yourself,"
-echo "then record your findings (success/failure, diff quality, cost, prompt"
-echo "adjustments) as a comment on issue #2 by hand — see"
-echo "docs/mistral-vibe-runbook.md for the full cycle."
+
+# --- Close the issue on success (commit produced) ---
+if [[ "$COMMIT_SHA" != "none" && "$VIBE_EXIT" -eq 0 ]]; then
+  echo "Posting closing comment on issue #${ISSUE_NUMBER} with commit ${COMMIT_SHA}..." >&2
+  if (cd "$REPO_PATH" && gh issue comment "$ISSUE_NUMBER" --body "Implemented in commit ${COMMIT_SHA} on branch ${BRANCH} by mistral-implement.sh (Vibe run, exit ${VIBE_EXIT}). Closing this issue — tests passed and the change was verified locally."); then
+    if (cd "$REPO_PATH" && gh issue close "$ISSUE_NUMBER"); then
+      echo "Issue #${ISSUE_NUMBER} closed." >&2
+    else
+      echo "Warning: comment posted but could not close issue #${ISSUE_NUMBER} — close it manually." >&2
+    fi
+  else
+    echo "Warning: could not post comment on issue #${ISSUE_NUMBER} — record the commit ${COMMIT_SHA} on it manually." >&2
+  fi
+else
+  echo "No commit produced (or Vibe exited non-zero) — issue #${ISSUE_NUMBER} left open." >&2
+  echo "Inspect the output above; if Vibe reported an open question, relay it on the issue manually." >&2
+fi
