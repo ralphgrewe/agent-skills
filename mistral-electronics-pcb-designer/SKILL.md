@@ -12,7 +12,7 @@ Single-board analog PCB layout from an existing KiCAD schematic. No multi-board 
 ## Hard rules
 
 - **Always use the `kicad` MCP server.** Every board operation — project/board creation, placement, routing, DRC, export — goes through `mcp_kicad_*` tools. Do not hand-edit `.kicad_pcb` files.
-- The `kicad` server is configured in `~/.vibe/config.toml` — see `Electronics.md` in this repo for setup (including the snap-specific `PYTHONPATH`). If the tools are missing, stop and tell the user to configure the server first.
+- The `kicad` server is configured in `~/.vibe/config.toml` — see `Electronics.md` in this repo for setup (including the snap-specific `PYTHONPATH` and the "Python interpreter setup" section). If the tools are missing, stop and tell the user to configure the server first.
 
 ## Workflow
 
@@ -53,6 +53,14 @@ Single-board analog PCB layout from an existing KiCAD schematic. No multi-board 
 - Add ground copper pour: `mcp_kicad_add_copper_pour` / `mcp_kicad_refill_zones`.
 - Add stitching vias if needed: `mcp_kicad_add_gnd_stitching_vias`.
 - Add mounting holes at corners: `mcp_kicad_add_mounting_hole`.
+
+**Track wiping / on-disk verification:** when a track must be removed or the
+board verified directly on disk (outside the MCP server), do not hand-assemble
+the environment — use the `kicad-python` helper from this repo:
+`scripts/kicad-python.sh your_script.py board.kicad_pcb`. It sets
+`LD_LIBRARY_PATH` + `PYTHONPATH` for the snap-installed KiCad and execs the
+snap-compatible python3.12. See the "Python interpreter setup" section in
+`Electronics.md`.
 
 ### Step 6: DRC and cleanup
 

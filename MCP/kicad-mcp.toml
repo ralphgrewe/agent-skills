@@ -22,3 +22,10 @@ KICAD_MCP_DEV = "0"
 # Snap-installed KiCAD on this machine (NOT the deb path /usr/lib/kicad/...
 # used in the upstream examples). Adjust per platform — see Electronics.md.
 PYTHONPATH = "/snap/kicad/current/usr/lib/python3/dist-packages:/snap/kicad/current/usr/share/kicad/scripting/plugins"
+# Interpreter selection matters as much as PYTHONPATH: the server's Python
+# detection order is venv -> KICAD_PYTHON -> KiCad bundled python -> which
+# python3, and on a snap install the last two segfault (system python3.14 vs
+# the snap's libpython3.12). Use a venv in the server repo or set KICAD_PYTHON
+# to a snap-compatible python3.12 wrapper — see the "Python interpreter
+# setup" section in Electronics.md before editing this block.
+# KICAD_PYTHON = "/home/ralph/.local/bin/python3"
