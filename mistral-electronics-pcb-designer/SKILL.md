@@ -63,6 +63,58 @@ Single-board analog PCB layout from an existing KiCAD schematic. No multi-board 
 - Add stitching vias if needed: `mcp_kicad_add_gnd_stitching_vias`.
 - Add mounting holes at corners: `mcp_kicad_add_mounting_hole`.
 
+#### Mandatory autorouting workflow (freerouting, end-to-end)
+
+When autorouting with freerouting (DSN → SES), follow this exact sequence —
+each step exists because a real failure mode was hit during layout (68 DRC
+errors, phantom shorts, stale state). Do not improvise around them:
+
+```
+placement final → wipe ALL tracks (pcbnew) → export DSN → background freeroute (-mp 30, timeout, log to file) → import SES → refill_zones LAST → verify on disk with kicad-cli pcb drc
+```
+
+1. **Placement final.** Finish ALL placement (`mcp_kicad_move_component`,
+   rotate, align, …) BEFORE autorouting. Moving a component after routing
+   invalidates its routes. If a move is needed post-routing, do not patch it —
+   re-run the full cycle below from track wiping.
+2. **Wipe ALL tracks.** `mcp_kicad_import_ses` layers new routing on top of old
+   tracks, which causes phantom shorts — clear every track first via pcbnew
+   using the `kicad-python` helper (see "Track wiping / on-disk verification"
+   below): `scripts/kicad-python.sh wipe_tracks.py board.kicad_pcb`.
+3. **Export DSN.** `mcp_kicad_export_dsn` (Specctra DSN) into the project dir.
+4. **Background freeroute.** Freerouting takes minutes and exceeds the
+   `run_typescript` 60s budget — never run it inline. Start it as a background
+   process with stdout redirected to a **log file**, then poll the process and
+   read the log file for progress:
+   ```typescript
+   const proc = await tools.process.start(
+     'timeout 600 java -jar freerouting.jar -de board.dsn -do board.ses -mp 30 > freeroute.log 2>&1'
+   );
+   // poll for completion, max 30s per wait:
+   const out = await tools.process.output({ pid: proc.pid, cursor: 0, waitMs: 30000 });
+   // read progress from freeroute.log (read_file) — NEVER pipe through `tail`:
+   // output on a pipe is buffered, so `... | tail -f` yields zero incremental output
+   ```
+   - **`-mp 30` is the default** max-passes value. Do not raise it: `-mp 80` ran
+     >8 minutes and had to be killed.
+   - Always wrap the run in `timeout` (e.g. `timeout 600`) so a hung pass
+     cannot block forever.
+   - Redirect stdout/stderr to a log file and tail/read **that file** — never
+     pipe freerouting's output through `tail`.
+   - For long runs, delegate monitoring to a subagent that polls
+     `tools.process.output` / the log file and reports only on completion or
+     error — polling from the main session bloats context (per issue #28).
+5. **Import SES.** `mcp_kicad_import_ses` — only after ALL old tracks were
+   wiped in step 2.
+6. **`refill_zones` LAST.** `mcp_kicad_refill_zones` must be the final board
+   operation: a later `mcp_kicad_save_board` overwrites the zone fills with
+   stale data. **Never call `save_board` after `refill_zones`.**
+7. **Verify on disk.** In-session MCP views (`mcp_kicad_get_component_pads`,
+   `mcp_kicad_get_ratsnest`) go stale after edits — the ground truth is the
+   `.kicad_pcb` on disk. Run `kicad-cli pcb drc board.kicad_pcb --output
+   kicad/drc.json` (output-path rule in Step 6) and check the report; fix any
+   violations and re-run.
+
 **Track wiping / on-disk verification:** when a track must be removed or the
 board verified directly on disk (outside the MCP server), do not hand-assemble
 the environment — use the `kicad-python` helper from this repo:
