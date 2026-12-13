@@ -57,11 +57,12 @@ correct value depends on how KiCAD was installed:
 The upstream Linux example's `/usr/lib/kicad/...` does **not** exist on this
 machine — KiCAD here is snap-installed at `/snap/kicad/current`.
 
-If a Python virtual environment exists in the server repo, the server
-auto-detects Python without `PYTHONPATH` (detection order: venv →
-`KICAD_PYTHON` env var → KiCAD bundled Python → `which python3` → common system
-paths). See the "Platform-specific PYTHONPATH" / "Linux Python Detection"
-sections of `~/source/KiCAD-MCP-Server/README.md`. You can verify the path with:
+For the **interpreter detection order** the server applies (venv →
+`KICAD_PYTHON` → KiCad bundled Python → `which python3` → common system
+paths), see [Python interpreter setup](#python-interpreter-setup) below —
+that section also covers the snap segfault and the recommended setup. See
+also the "Platform-specific PYTHONPATH" / "Linux Python Detection" sections of
+`~/source/KiCAD-MCP-Server/README.md`. You can verify the path with:
 
 ```bash
 python3 -c "import pcbnew; print(pcbnew.GetBuildVersion())"
@@ -144,7 +145,11 @@ lib dirs — wx, libpython, GL) and `PYTHONPATH` (the snap's `dist-packages` +
 scripting plugins), then execs the snap-compatible python3.12. Snap revisions
 are followed via the `/current` symlinks; pin a revision with
 `KICAD_SNAP` / `GNOME_SNAP` / `MESA_SNAP`, or override the interpreter with
-`KICAD_PYTHON_BIN`. One-liner equivalent:
+`KICAD_PYTHON_BIN`. Every snap path baked into the environment is validated up
+front — a missing snap fails immediately with a message naming the missing path
+and the env var to override, instead of a late `ModuleNotFoundError`.
+`--print-env` prints the constructed environment without running anything.
+One-liner equivalent:
 
 ```bash
 LD_LIBRARY_PATH=/snap/kicad/current/usr/lib:/snap/kicad/current/usr/lib/x86_64-linux-gnu:/snap/gnome-46-2404/current/usr/lib/x86_64-linux-gnu:/snap/mesa-2404/current/usr/lib/x86_64-linux-gnu \
@@ -157,10 +162,17 @@ PYTHONPATH=/snap/kicad/current/usr/lib/python3/dist-packages:/snap/kicad/current
 After changing any interpreter config, verify before reloading Vibe:
 
 ```bash
-# Interpreter must match the snap's libpython (3.12.x) and import pcbnew:
+# Check 1 — snap-side, under the helper's snap-only environment: the
+# interpreter must match the snap's libpython (3.12.x) and import pcbnew:
 scripts/kicad-python.sh -c "import sys, pcbnew; print(sys.version.split()[0], pcbnew.GetBuildVersion())"
-# The server's kicad-skip dependency must be importable by the same interpreter:
-scripts/kicad-python.sh -c "import skip"
+
+# Check 2 — server-side, under the MCP server's ACTUAL interpreter (the one
+# the worker process uses). With the recommended venv setup that is the
+# venv's python, NOT the helper's snap-only PYTHONPATH (kicad-skip lives in
+# the server venv, so `kicad-python.sh -c "import skip"` would wrongly fail):
+~/source/KiCAD-MCP-Server/venv/bin/python -c "import skip"
+# With the KICAD_PYTHON wrapper fallback, use that interpreter instead:
+"$KICAD_PYTHON" -c "import skip"
 ```
 
 If the MCP worker segfaulted earlier, a stale process may linger and hold the
