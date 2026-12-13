@@ -87,11 +87,17 @@ placement final → wipe ALL tracks (pcbnew) → export DSN → background freer
    process with stdout redirected to a **log file**, then poll the process and
    read the log file for progress:
    ```typescript
-   const proc = await tools.process.start(
-     'timeout 600 java -jar freerouting.jar -de board.dsn -do board.ses -mp 30 > freeroute.log 2>&1'
-   );
-   // poll for completion, max 30s per wait:
-   const out = await tools.process.output({ pid: proc.pid, cursor: 0, waitMs: 30000 });
+   const proc = await tools.process.start({
+     command: 'timeout 600 java -jar freerouting.jar -de board.dsn -do board.ses -mp 30 > freeroute.log 2>&1',
+   });
+   // poll for completion, waiting at most 30s per call (waitMs max is 30000);
+   // start returns { processId, status }, output takes { processId, cursor?, waitMs? }:
+   let cursor = 0;
+   let out = await tools.process.output({ processId: proc.processId, cursor, waitMs: 30000 });
+   while (out.status === 'running') {
+     cursor = out.nextCursor;
+     out = await tools.process.output({ processId: proc.processId, cursor, waitMs: 30000 });
+   }
    // read progress from freeroute.log (read_file) — NEVER pipe through `tail`:
    // output on a pipe is buffered, so `... | tail -f` yields zero incremental output
    ```
@@ -107,8 +113,11 @@ placement final → wipe ALL tracks (pcbnew) → export DSN → background freer
 5. **Import SES.** `mcp_kicad_import_ses` — only after ALL old tracks were
    wiped in step 2.
 6. **`refill_zones` LAST.** `mcp_kicad_refill_zones` must be the final board
-   operation: a later `mcp_kicad_save_board` overwrites the zone fills with
-   stale data. **Never call `save_board` after `refill_zones`.**
+   operation of the whole workflow: a later `mcp_kicad_save_board` overwrites
+   the zone fills with stale data. **Never call `save_board` after
+   `refill_zones`.** Step 6 is sequenced to respect this rule — its
+   `save_board` runs *before* the final `refill_zones`, never after (see
+   Step 6).
 7. **Verify on disk.** In-session MCP views (`mcp_kicad_get_component_pads`,
    `mcp_kicad_get_ratsnest`) go stale after edits — the ground truth is the
    `.kicad_pcb` on disk. Run `kicad-cli pcb drc board.kicad_pcb --output
@@ -129,7 +138,18 @@ snap-compatible python3.12. See the "Python interpreter setup" section in
 - If you also run DRC from the shell via `kicad-cli pcb drc` (the only `kicad-cli` command allowed under the version skew rule — `.kicad_pcb` files only, never schematics), **write the report into the project directory** (e.g. `kicad-cli pcb drc board.kicad_pcb --output kicad/drc.json`), **never to `/tmp`** — the snap's private tmp blocks output paths there. **Delete the DRC report before committing** so reports never end up in git.
 - `mcp_kicad_check_freerouting` if a freerouting plugin is available for final cleanup.
 - `mcp_kicad_lint_offgrid` to snap any off-grid elements.
-- `mcp_kicad_save_board`.
+- **Save, then refill — in that order.** `mcp_kicad_save_board` first, then
+  `mcp_kicad_refill_zones` as the **final board operation** of the entire
+  workflow. This ordering is deliberate and matches Step 5's rule: a
+  `save_board` after `refill_zones` overwrites the zone fills with stale
+  data, so **never call `save_board` after `refill_zones`**. If you arrive
+  here from Step 5's autorouting workflow and made no further board edits,
+  `refill_zones` already ran last in Step 5 — skip both calls here and go
+  straight to the on-disk verification below.
+- **Final on-disk verification (ground truth).** In-session MCP views go stale
+  after edits (Step 5, step 7), so confirm the final state from the
+  `.kicad_pcb` on disk: `kicad-cli pcb drc board.kicad_pcb --output
+  kicad/drc.json` (output-path rule above), then check the report.
 
 ### Step 7: Export fabrication files (optional, on request)
 
