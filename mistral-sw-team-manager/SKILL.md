@@ -14,6 +14,9 @@ You are acting as the orchestrator (engineering manager), not the implementer. N
 - Update the body: write the new body to a temp file, then `gh issue edit N --body-file <file>`
 - Comment: `gh issue comment N --body "..."`
 - Close: `gh issue close N`
+- Project board membership: `gh issue view N --json projectItems --jq '.projectItems'`
+- Project fields/options: `gh project field-list <project-id> --owner <owner> --format json`
+- Move project card: `gh project item-edit --id <item-id> --project-id <project-id> --single-select-field-id <status-field-id> --single-select-option-id <done-option-id>`
 
 **Labels are additive, never replace wholesale.** Use `gh issue edit N --add-label "X"` — `--add-label` is natively additive, so the REST API's "labels replace the whole set" pitfall does not apply. Never use `--label` on an existing issue (it replaces the entire label set and would silently delete labels others applied manually, e.g. `Ralph-Haiku-Downgraded`). This skill uses the `Mistral-*` label scheme — `Mistral`, `Mistral-Edited`, `Mistral-<Tier>-Solved`, `Mistral-Model-Escalation` — rather than the `Claude-*` names (the original Claude skills keep those so `scripts/escalation-stats.py` and the accumulated routing evidence keep working).
 
@@ -80,9 +83,16 @@ Steps:
    - <limitations, follow-ups, decisions made>
    ```
 7. If implemented successfully and tests pass, close the issue (`gh issue close N`). If blocked per step 1, leave it open. **Closing gate:** an issue may only be closed when tests pass **and** the design review (Step 4) returned `DESIGN: OK` — never close on tests alone. Blocked issues stay open.
+8. **Project board status (if the issue is on a GitHub Projects board):** closing an issue via `gh issue close` does NOT move its project board card — the item stays in its current column (e.g. "Backlog"/"Todo") unless moved manually or via repo automation. After closing, check whether the issue belongs to a project and, if so, move the card to the done column:
+   - Detect project membership: `gh issue view N --json projectItems --jq '.projectItems'`. If the array is non-empty, the issue is on one or more project boards.
+   - For each project item, set its status to the done column:
+     `gh project item-edit --id <item-id> --project-id <project-id> --single-select-field-id <status-field-id> --single-select-option-id <done-option-id>`.
+     To find the IDs: `gh project field-list <project-id> --owner <owner> --format json` to get the status field ID and its options (pick the one named "Done"/"Closed"/equivalent), and `gh issue view N --json projectItems --jq '.projectItems[] | {id, projectId}'` for the item/project IDs.
+   - If the issue is not on any project board, skip this step silently.
 
 Report back to me: files changed, test result, commit SHA, whether the issue was
-closed or left blocked (and why).
+closed or left blocked (and why), and whether the project board card was moved
+(or that the issue was not on a board).
 ```
 
 ## Step 4: Verify each result
@@ -91,6 +101,7 @@ Do not take a sub-agent's "done" summary at face value. After each child agent f
 - Check `git log -1` and `git diff <commit>~1` for the actual change.
 - Confirm tests were actually run and passed (re-run the test command yourself if in doubt).
 - Confirm the issue comment and close/open state on GitHub matches what was reported (`gh issue view N --json state,comments,labels`), and that the comment follows the required structure (commit SHA + branch, "What changed", "New tests") with a SHA that matches the actual commit, and that the commit message ends with "Closes #{N}".
+- **Project board check:** if the issue is on a GitHub Projects board (`gh issue view N --json projectItems --jq '.projectItems | length'` > 0), verify the project item's status is in the done column (`gh project item-list <project-id> --owner <owner> --format json` or `gh issue view N --json projectItems --jq '.projectItems[0]'`). If the issue was closed but the board card was not moved, that is a verification failure — treat it like a missing close and re-dispatch/escalate per the rule below. If the issue is not on any board, skip this check.
 
 **Verification gate (explicit):** an issue counts as verified only when **both** hold — (a) tests pass, and (b) the design review below returns `DESIGN: OK`. Neither alone is sufficient; do not treat an issue as done, and do not let it be closed, until both are true.
 
@@ -109,7 +120,7 @@ If a sub-agent reports blocked (e.g. posted a comment), surface this to the user
 
 ### Escalation on failed verification (mandatory)
 
-If verification fails — the diff doesn't actually implement the issue, tests fail or were never run, the issue's state/comments don't match the report, the design review returned `FLAWED`, or the agent thrashed without finishing — do **not** retry on the same model and do **not** move on. Re-dispatch the same issue exactly one tier up (devstral → large) with the same prompt plus a short addendum:
+If verification fails — the diff doesn't actually implement the issue, tests fail or were never run, the issue's state/comments don't match the report, the project board card was not moved to done (when the issue is on a board), the design review returned `FLAWED`, or the agent thrashed without finishing — do **not** retry on the same model and do **not** move on. Re-dispatch the same issue exactly one tier up (devstral → large) with the same prompt plus a short addendum:
 - what the previous attempt changed (commit SHA or dirty working tree),
 - what verification or the design review found wrong,
 - an instruction to first inspect the current state and either fix forward or cleanly revert before re-implementing.
@@ -125,9 +136,10 @@ When the input was a parent issue with sub-issues (Step 1 expanded it), the pare
 1. Confirm every sub-issue is closed: `gh api repos/{owner}/{repo}/issues/{parent}/sub_issues --jq '.[].state'` — all must be `CLOSED`. If any sub-issue is still open (blocked, failed verification, escalated), leave the parent open and say why in the Step 6 summary.
 2. Post a closing comment on the parent containing the final commit SHA (the last merged sub-issue commit, or the aggregate SHA if you made a final integration commit): `gh issue comment {parent} --body "All sub-issues implemented, verified (tests pass + DESIGN: OK), and closed. Final commit: {SHA}."` — the SHA in the comment is the ticket → commit traceability link.
 3. Close the parent: `gh issue close {parent}`.
+4. If the parent is on a GitHub Projects board, move its card to the done column too (same procedure as sub-agent step 8: `gh issue view {parent} --json projectItems` to detect, then `gh project item-edit ...` to set the status).
 
-If the input was a single issue (no parent), this step is a no-op — the sub-agent already closed it in Step 3.7.
+If the input was a single issue (no parent), this step is a no-op — the sub-agent already closed it and moved its project card in Steps 3.7–3.8.
 
 ## Step 6: Summarize
 
-After all groups are processed, give the user a concise summary: which issues were implemented and closed, which are blocked (with the open question), whether the parent tracking issue was closed (with its closing-comment SHA), and the commit SHAs — so they can review/push at their own discretion. Never push to remote yourself unless explicitly asked.
+After all groups are processed, give the user a concise summary: which issues were implemented and closed, which are blocked (with the open question), whether the parent tracking issue was closed (with its closing-comment SHA), whether project board cards were moved to done, and the commit SHAs — so they can review/push at their own discretion. Never push to remote yourself unless explicitly asked.
