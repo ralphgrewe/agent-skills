@@ -44,6 +44,7 @@ Single-board analog PCB layout from an existing KiCAD schematic. No multi-board 
 
 ### Step 4: Place components
 
+- **Read the "Footprint pitfalls" section below before placing anything** — orientation check before placement, pad dimension sanity for custom footprints, minimum via-to-edge distance, and the single-zone-per-net rule all bite during placement/zoning and are much cheaper to avoid than to fix in DRC.
 - `mcp_kicad_suggest_placement` for an initial auto-placement hint, then refine manually:
   - `mcp_kicad_move_component` / `mcp_kicad_batch_move_components` / `mcp_kicad_place_component` to position each part.
   - `mcp_kicad_rotate_component` to orient parts for clean routing.
@@ -166,6 +167,38 @@ Report back to the user:
 - DRC result (must be zero violations)
 - Exported files (if any)
 - The `.kicad_pcb` file path
+
+## Footprint pitfalls
+
+Real failure modes hit during layout (DSPi-BaseBoard). Check these **proactively** — they are far cheaper to avoid than to fix in DRC:
+
+- **Orientation check before placement.** Portrait-oriented footprints (e.g. `Module:RaspberryPi_Pico_SMD`) placed near the board edge put pads off-board → `copper_edge_clearance` errors. Before placing a part near an edge, check the footprint's orientation and pad extents against the board outline (rotate with `mcp_kicad_rotate_component` if needed) so no pad lands outside Edge.Cuts.
+- **Pad dimension sanity for custom footprints.** Custom footprints with swapped pad width/height caused shorts. Verify pad dimensions against the datasheet/footprint definition before using a custom footprint, and run `mcp_kicad_check_placement_clearance` / DRC after placement.
+- **Minimum via-to-edge distance.** Vias placed 0.5 mm from the board edge caused clearance errors. Keep vias at least ~1 mm from Edge.Cuts (and never closer than the net's clearance rule) — apply the same margin to mounting holes.
+- **Single-zone-per-net rule.** Overlapping same-net zones trigger `zones_intersect` errors, and there is **no delete/edit-zone MCP tool** — a bad zone can only be fixed by editing the `.kicad_pcb` on disk. Use exactly **one zone per net per layer**; never stack two zones of the same net. (Overlapping zones of *different* nets are fine if they have distinct `priority` values — see `mcp_kicad_add_copper_pour`.)
+
+## MCP tool parameter reference
+
+**General rule: check the tool schema via discovery before calling an unfamiliar `mcp_kicad_*` tool.** Parameter names are not guessable from the tool name — e.g. `mcp_kicad_export_dsn` takes `boardPath`/`outputPath`, **not** `filename`, and guessing caused an invalid-arguments error on first use. When in doubt, look up the exact parameter names (tool discovery / schema) before the call.
+
+Exact parameter names for commonly mis-called tools (verified against the live `mcp_kicad` server):
+
+| Tool | Key parameters (exact names) |
+| --- | --- |
+| `mcp_kicad_export_dsn` | `boardPath?` (path to `.kicad_pcb`), `outputPath?` (DSN output path) — **not** `filename` |
+| `mcp_kicad_import_ses` | `sesPath` (required), `boardPath?` |
+| `mcp_kicad_export_gerbers` | `outputDir` (required), `boardPath?`, `layers?` (e.g. `['F.Cu','B.Cu','Edge.Cuts']`) |
+| `mcp_kicad_export_drill` | `outputDir` (required), `boardPath?`, `format?`, `excellonUnits?`, … |
+| `mcp_kicad_place_component` | `componentId` (required), `position: {x, y, unit}`, `reference?`, `rotation?`, `layer?`, `footprint?`, `value?`, `boardPath?` |
+| `mcp_kicad_move_component` | `reference` (required), `position: {x, y, unit}` (required), `rotation?`, `layer?` |
+| `mcp_kicad_rotate_component` | `reference` (required), `angle` (required, **absolute** degrees, not relative) |
+| `mcp_kicad_add_via` | `net` (required), `position: {x, y, unit?}`, `viaType?` (only `"through"` supported) |
+| `mcp_kicad_route_trace` | `net`, `layer`, `start: {x, y, unit?}`, `end: {x, y, unit?}`, `width` — does **not** handle layer changes; use `mcp_kicad_route_pad_to_pad` for that |
+| `mcp_kicad_add_copper_pour` | `net` (required), `layer` (required), `outline?`, `clearance?`, `priority?`, `padConnection?`, `fillType?`, `minWidth?` |
+| `mcp_kicad_run_drc` | `refillZones?` (default true), `reportPath?`, `schematicParity?` |
+| `mcp_kicad_check_placement_clearance` | `refs?`, `margin?`, `padClearance?` |
+
+Coordinates are always passed as `{x, y, unit?}` objects with `unit` one of `"mm"` / `"inch"` / `"mil"` — not as separate `x`/`y`/`unit` top-level arguments.
 
 ## GitHub issue tracking (optional)
 
