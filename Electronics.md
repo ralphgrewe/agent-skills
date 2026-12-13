@@ -182,6 +182,22 @@ stdio channel — kill it before restarting Vibe:
 pkill -f kicad_interface.py
 ```
 
+## Snap limitations: private `/tmp` and KiCad version skew
+
+Two constraints bite when combining the snap-installed KiCad with `kicad-cli`
+alongside the MCP server:
+
+- **Private `/tmp`:** the snap's confinement gives `kicad-cli` a private tmp
+  directory, so it **cannot write output files to `/tmp`** — DRC/ERC reports
+  and other generated files must go under the **project directory** (e.g.
+  `kicad/drc.json`), and should be cleaned up before committing.
+- **Version skew:** a KiCad 9 snap (9.0.7) cannot load schematics written by
+  KiCad 10 (`version 20260101`) — `kicad-cli sch ...` fails with "Failed to
+  load schematic". Read schematics and run ERC through the MCP tools
+  (`mcp_kicad_*`) instead; `kicad-cli pcb drc` on the `.kicad_pcb` is the only
+  `kicad-cli` command that is safe. See the "KiCad version skew rule" callout
+  in `mistral-electronics-pcb-designer/SKILL.md`.
+
 ## Optional credentials (JLCPCB / Digi-Key)
 
 Real-time part lookup can use API credentials supplied via a `.env` file in the

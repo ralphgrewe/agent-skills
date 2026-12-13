@@ -16,10 +16,19 @@ Single-board analog PCB layout from an existing KiCAD schematic. No multi-board 
 
 ## Workflow
 
+> **⚠️ KiCad version skew rule:** On a snap-installed KiCad 9 (9.0.7), **never
+> run `kicad-cli` schematic commands (`kicad-cli sch ...`, including ERC) on a
+> schematic written by KiCad 10** (`version 20260101`) — the v9 snap cannot
+> load v10 schematics and fails with "Failed to load schematic". Use the MCP
+> schematic tools (`mcp_kicad_list_schematic_components`,
+> `mcp_kicad_run_erc`, etc.) for all schematic reading/ERC; only the MCP's
+> built-in kicad-skip walker can read v10 schematics. `kicad-cli` is safe
+> **only** for `kicad-cli pcb drc` on the `.kicad_pcb` file (see Step 6).
+
 ### Step 1: Open the schematic
 
 - `mcp_kicad_open_project` on the KiCAD project produced by `mistral-electronics-circuit-designer`.
-- `mcp_kicad_list_schematic_components` / `mcp_kicad_get_schematic_component` to inventory every component, its value, and its footprint.
+- `mcp_kicad_list_schematic_components` / `mcp_kicad_get_schematic_component` to inventory every component, its value, and its footprint. **Always read the schematic through these MCP tools, never via `kicad-cli sch`** (see the version skew rule above).
 - `mcp_kicad_run_erc` to confirm the schematic is clean before layout. If ERC reports errors, stop and report them — do not route around a broken schematic.
 
 ### Step 2: Create the board
@@ -65,6 +74,7 @@ snap-compatible python3.12. See the "Python interpreter setup" section in
 ### Step 6: DRC and cleanup
 
 - `mcp_kicad_run_drc` / `mcp_kicad_get_drc_violations` — must come back clean (zero violations) before finishing. Fix every violation: `mcp_kicad_modify_trace`, `mcp_kicad_move_component`, `mcp_kicad_add_via`, etc.
+- If you also run DRC from the shell via `kicad-cli pcb drc` (the only `kicad-cli` command allowed under the version skew rule — `.kicad_pcb` files only, never schematics), **write the report into the project directory** (e.g. `kicad-cli pcb drc board.kicad_pcb --output kicad/drc.json`), **never to `/tmp`** — the snap's private tmp blocks output paths there. **Delete the DRC report before committing** so reports never end up in git.
 - `mcp_kicad_check_freerouting` if a freerouting plugin is available for final cleanup.
 - `mcp_kicad_lint_offgrid` to snap any off-grid elements.
 - `mcp_kicad_save_board`.
