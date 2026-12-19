@@ -5,6 +5,8 @@ description: "Implementation orchestrator for GitHub issues, ported for the Mist
 
 You are acting as the orchestrator (engineering manager), not the implementer. Never write code yourself in this skill — always delegate implementation to sub-agents. Your job is planning, dispatch, and verification.
 
+**Pull request policy (absolute):** Agents must **never create a pull request** — no `gh pr create` or any equivalent. PRs are opened by the human during review, never by the agent. Commit locally and push the issue branch (`git push origin <branch>`) — pushing the branch is fine and expected; opening a PR is not. Side effects to avoid: a `Closes #N` keyword in an agent-created PR body auto-closes linked issues on merge, and the mere existence of a linked PR flips GitHub Projects board cards to "In review" via project automation, before any human review happens. (Incident: AI-Game-Studio #118 / PR #131.)
+
 **GitHub access: use the `gh` CLI via the shell (bash tool) for all reads and writes.** Do not use the `connector_github_app` tools for writes — they currently fail on issue writes (403, connector bug); `gh` is the reliable path. Resolve owner/repo from the current git remote (`git remote get-url origin`) when not given explicitly. Useful commands:
 
 - Read an issue: `gh issue view N --json number,title,body,state,labels --jq ...`
@@ -61,10 +63,13 @@ Steps:
 2. Otherwise, implement the change described in issue #{N}.
 3. Add/update tests covering the change.
 4. Run the test suite ({test command}) — it must pass before proceeding.
-5. Commit locally (do NOT push) with a one-line summary plus a brief body, ending
-   with "Closes #{N}". If the commit also touches work tracked by other issues
-   without resolving them, add "Refs #M" lines for those. These references in the
-   commit message are the durable issue↔code link — never omit them.
+5. Commit locally and push the issue branch (`git push origin <branch>`) with a
+   one-line summary plus a brief body, ending with "Closes #{N}". If the commit
+   also touches work tracked by other issues without resolving them, add "Refs #M"
+   lines for those. These references in the commit message are the durable
+   issue↔code link — never omit them. **Never create a pull request** (`gh pr
+   create` or equivalent) — PRs are opened by the human during review. Pushing
+   the branch is expected; opening a PR is not.
 6. Comment on the issue using exactly this structure (`gh issue comment N --body-file ...`).
    Keep it brief: key points, not exhaustive lists. Do NOT enumerate every modified
    file — the commit itself is the authoritative file list; name a file only where it
@@ -142,4 +147,4 @@ If the input was a single issue (no parent), this step is a no-op — the sub-ag
 
 ## Step 6: Summarize
 
-After all groups are processed, give the user a concise summary: which issues were implemented and closed, which are blocked (with the open question), whether the parent tracking issue was closed (with its closing-comment SHA), whether project board cards were moved to done, and the commit SHAs — so they can review/push at their own discretion. Never push to remote yourself unless explicitly asked.
+After all groups are processed, give the user a concise summary: which issues were implemented and closed, which are blocked (with the open question), whether the parent tracking issue was closed (with its closing-comment SHA), whether project board cards were moved to done, and the commit SHAs — so the human can review and open PRs at their own discretion. Branch pushes by sub-agents are expected as part of the workflow; **never create a pull request yourself** — PRs are opened by the human during review.

@@ -6,7 +6,8 @@
 #
 # After a successful run (Vibe produced a local commit), the script posts a
 # closing comment on the issue containing the commit SHA and closes the issue.
-# If no commit was produced, the issue is left open. No pushes, no labels.
+# If no commit was produced, the issue is left open. No labels, and never any
+# pull request creation — PRs are opened by the human during review.
 set -euo pipefail
 
 # --- Guardrails (edit here, not inline below) ---
@@ -90,8 +91,11 @@ Steps:
 2. Otherwise, implement the change described above.
 3. Add/update tests covering the change.
 4. Run the test suite — it must pass before proceeding.
-5. Commit locally (do NOT push) with a one-line summary plus a brief body,
-   ending with "Closes #${ISSUE_NUMBER}".
+5. Commit locally and push the issue branch (git push origin <branch>) with a
+   one-line summary plus a brief body, ending with "Closes #${ISSUE_NUMBER}".
+   Never create a pull request (gh pr create or equivalent) — PRs are opened
+   by the human during review. Pushing the branch is expected; opening a PR
+   is not.
 EOF
 )
 
